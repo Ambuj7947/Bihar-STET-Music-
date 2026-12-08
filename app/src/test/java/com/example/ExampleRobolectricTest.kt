@@ -6,6 +6,8 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.ExamRepository
 import com.example.data.ExamUnit
+import com.example.data.McqPdfExporter
+import com.example.data.PdfExportFormat
 import com.example.data.QuestionBankLoader
 import com.example.data.local.SubmissionReason
 import com.example.viewmodel.AppScreen
@@ -194,5 +196,33 @@ class ExampleRobolectricTest {
         // Confirm duplicate triggers only created ONE attempt
         val finalAttemptCount = repo.allAttempts.first().size
         assertEquals(initialAttemptCount + 1, finalAttemptCount)
+    }
+
+    @Test
+    fun `room database persists all 460 MCQs and pdf export sheet state manages formats`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = ExamRepository(context)
+        val roomQuestions = repo.getAllQuestionsFromRoom()
+
+        assertEquals(460, roomQuestions.size)
+        assertEquals(277, roomQuestions.count { it.unit == ExamUnit.UNIT_1_MUSIC })
+        assertEquals(183, roomQuestions.count { it.unit == ExamUnit.UNIT_2_GENERAL })
+
+        val studyFile = McqPdfExporter.suggestedFileName(roomQuestions.size, PdfExportFormat.STUDY_GUIDE)
+        val practiceFile = McqPdfExporter.suggestedFileName(roomQuestions.size, PdfExportFormat.PRACTICE_SHEET)
+        assertTrue(studyFile.startsWith("Bihar_STET_Music_460_MCQs_Study_Guide_") && studyFile.endsWith(".pdf"))
+        assertTrue(practiceFile.startsWith("Bihar_STET_Music_460_MCQs_Practice_Sheet_") && practiceFile.endsWith(".pdf"))
+
+        val vm = ExamViewModel(ApplicationProvider.getApplicationContext())
+        assertFalse(vm.pdfExportState.value.isSheetVisible)
+        vm.openPdfExportSheet()
+        assertTrue(vm.pdfExportState.value.isSheetVisible)
+        assertEquals(PdfExportFormat.STUDY_GUIDE, vm.pdfExportState.value.selectedFormat)
+
+        vm.selectPdfFormat(PdfExportFormat.PRACTICE_SHEET)
+        assertEquals(PdfExportFormat.PRACTICE_SHEET, vm.pdfExportState.value.selectedFormat)
+
+        vm.dismissPdfExportSheet()
+        assertFalse(vm.pdfExportState.value.isSheetVisible)
     }
 }

@@ -31,4 +31,16 @@ interface ExamDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertProgressList(list: List<QuestionProgressEntity>)
+
+    @Query("SELECT * FROM questions ORDER BY sortOrder ASC")
+    suspend fun getAllQuestions(): List<QuestionEntity>
+
+    @Query("SELECT COUNT(*) FROM questions")
+    suspend fun getQuestionCount(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertQuestions(questions: List<QuestionEntity>)
+
+    @Query("DELETE FROM questions")
+    suspend fun clearQuestions()
 }

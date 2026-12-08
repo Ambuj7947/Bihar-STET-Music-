@@ -48,4 +48,19 @@
     <string name="auto_submit_time_up_title">Time Up • Test Auto-Submitted</string>
     <string name="auto_submit_time_up_desc">Your allotted exam duration ended and your saved answers were automatically submitted.</string>
     <string name="badge_auto_submitted">Auto-Submitted</string>
+    <string name="pdf_pill_subtitle">Direct Download</string>
+    <string name="pdf_sheet_title">Export MCQ Study Material</string>
+    <string name="pdf_sheet_subtitle">Generate bilingual Hindi &amp; English PDF from Room DB</string>
+    <string name="pdf_format_heading">PDF Study Format</string>
+    <string name="pdf_format_study_title">Complete Study Guide</string>
+    <string name="pdf_format_study_desc">Highlights correct answers + full explanations below every MCQ</string>
+    <string name="pdf_format_practice_title">Printable Practice Sheet</string>
+    <string name="pdf_format_practice_desc">Clean exam-style questions with consolidated Answer Key at the end</string>
+    <string name="pdf_success_title">PDF Generated Successfully!</string>
+    <string name="btn_open_pdf">Open PDF</string>
+    <string name="btn_share">Share</string>
+    <string name="btn_download_pdf">Download PDF</string>
+    <string name="btn_share_pdf">Share PDF</string>
+    <string name="btn_choose_custom_folder">Choose Custom Folder (Save As…)</string>
+    <string name="pdf_no_viewer_toast">No PDF viewer app found. File saved in Downloads.</string>
 </resources>

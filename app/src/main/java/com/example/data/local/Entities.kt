@@ -49,3 +49,21 @@ data class QuestionProgressEntity(
     val lastSelectedIndex: Int = -1,
     val updatedAt: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "questions")
+data class QuestionEntity(
+    @PrimaryKey val id: String,
+    val sortOrder: Int,
+    val unitName: String,
+    val sectionId: String,
+    val sectionTitle: String,
+    val sectionShort: String,
+    val qEn: String,
+    val qHi: String,
+    val optionA: String,
+    val optionB: String,
+    val optionC: String,
+    val optionD: String,
+    val answerIndex: Int,
+    val explanation: String
+)

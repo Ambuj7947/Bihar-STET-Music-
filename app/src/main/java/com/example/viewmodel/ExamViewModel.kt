@@ -1,11 +1,15 @@
 package com.example.viewmodel
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ExamRepository
 import com.example.data.ExamUnit
+import com.example.data.McqPdfExporter
 import com.example.data.MockTestMeta
+import com.example.data.PdfExportFormat
+import com.example.data.PdfExportResult
 import com.example.data.Question
 import com.example.data.SectionInfo
 import com.example.data.local.QuestionProgressEntity
@@ -84,6 +88,17 @@ data class BankUiState(
     val sectionalTests: List<MockTestMeta> = emptyList()
 )
 
+data class PdfExportUiState(
+    val isSheetVisible: Boolean = false,
+    val selectedFormat: PdfExportFormat = PdfExportFormat.STUDY_GUIDE,
+    val isGenerating: Boolean = false,
+    val processedCount: Int = 0,
+    val totalCount: Int = 0,
+    val lastResult: PdfExportResult? = null,
+    val errorMessage: String? = null,
+    val pendingShareResult: PdfExportResult? = null
+)
+
 class ExamViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = ExamRepository(application)
@@ -96,6 +111,9 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _activeCbt = MutableStateFlow<ActiveCbtState?>(null)
     val activeCbt: StateFlow<ActiveCbtState?> = _activeCbt.asStateFlow()
+
+    private val _pdfExportState = MutableStateFlow(PdfExportUiState())
+    val pdfExportState: StateFlow<PdfExportUiState> = _pdfExportState.asStateFlow()
 
     val attempts: StateFlow<List<TestAttemptEntity>> = repository.allAttempts
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -341,6 +359,170 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } finally {
                 isSubmitting = false
+            }
+        }
+    }
+
+    fun openPdfExportSheet() {
+        _pdfExportState.update { it.copy(isSheetVisible = true, errorMessage = null) }
+    }
+
+    fun dismissPdfExportSheet() {
+        _pdfExportState.update { it.copy(isSheetVisible = false, errorMessage = null) }
+    }
+
+    fun selectPdfFormat(format: PdfExportFormat) {
+        _pdfExportState.update { state ->
+            val keepResult = if (state.lastResult?.format == format) state.lastResult else null
+            state.copy(selectedFormat = format, lastResult = keepResult, errorMessage = null)
+        }
+    }
+
+    fun consumePendingShare() {
+        _pdfExportState.update { it.copy(pendingShareResult = null) }
+    }
+
+    fun downloadAllQuestionsPdf() {
+        val current = _pdfExportState.value
+        if (current.isGenerating) return
+        val format = current.selectedFormat
+        viewModelScope.launch {
+            _pdfExportState.update {
+                it.copy(
+                    isSheetVisible = true,
+                    isGenerating = true,
+                    processedCount = 0,
+                    totalCount = _bankState.value.allQuestions.size,
+                    errorMessage = null
+                )
+            }
+            try {
+                val roomQuestions = repository.getAllQuestionsFromRoom()
+                val result = McqPdfExporter.exportToDownloads(
+                    context = getApplication(),
+                    questions = roomQuestions,
+                    format = format,
+                    onProgress = { processed, total ->
+                        _pdfExportState.update {
+                            it.copy(processedCount = processed, totalCount = total)
+                        }
+                    }
+                )
+                _pdfExportState.update {
+                    it.copy(
+                        isGenerating = false,
+                        processedCount = result.questionCount,
+                        totalCount = result.questionCount,
+                        lastResult = result,
+                        errorMessage = null
+                    )
+                }
+            } catch (e: Exception) {
+                _pdfExportState.update {
+                    it.copy(
+                        isGenerating = false,
+                        errorMessage = e.localizedMessage ?: "Failed to generate PDF."
+                    )
+                }
+            }
+        }
+    }
+
+    fun shareAllQuestionsPdf() {
+        val current = _pdfExportState.value
+        if (current.isGenerating) return
+        val format = current.selectedFormat
+        val existing = current.lastResult
+        if (existing != null && existing.format == format) {
+            _pdfExportState.update { it.copy(isSheetVisible = true, pendingShareResult = existing) }
+            return
+        }
+        viewModelScope.launch {
+            _pdfExportState.update {
+                it.copy(
+                    isSheetVisible = true,
+                    isGenerating = true,
+                    processedCount = 0,
+                    totalCount = _bankState.value.allQuestions.size,
+                    errorMessage = null
+                )
+            }
+            try {
+                val roomQuestions = repository.getAllQuestionsFromRoom()
+                val result = McqPdfExporter.exportToShareCache(
+                    context = getApplication(),
+                    questions = roomQuestions,
+                    format = format,
+                    onProgress = { processed, total ->
+                        _pdfExportState.update {
+                            it.copy(processedCount = processed, totalCount = total)
+                        }
+                    }
+                )
+                _pdfExportState.update {
+                    it.copy(
+                        isGenerating = false,
+                        processedCount = result.questionCount,
+                        totalCount = result.questionCount,
+                        lastResult = result,
+                        pendingShareResult = result,
+                        errorMessage = null
+                    )
+                }
+            } catch (e: Exception) {
+                _pdfExportState.update {
+                    it.copy(
+                        isGenerating = false,
+                        errorMessage = e.localizedMessage ?: "Failed to prepare PDF for sharing."
+                    )
+                }
+            }
+        }
+    }
+
+    fun exportPdfToCustomUri(targetUri: Uri) {
+        val current = _pdfExportState.value
+        if (current.isGenerating) return
+        val format = current.selectedFormat
+        viewModelScope.launch {
+            _pdfExportState.update {
+                it.copy(
+                    isSheetVisible = true,
+                    isGenerating = true,
+                    processedCount = 0,
+                    totalCount = _bankState.value.allQuestions.size,
+                    errorMessage = null
+                )
+            }
+            try {
+                val roomQuestions = repository.getAllQuestionsFromRoom()
+                val result = McqPdfExporter.exportToCustomUri(
+                    context = getApplication(),
+                    targetUri = targetUri,
+                    questions = roomQuestions,
+                    format = format,
+                    onProgress = { processed, total ->
+                        _pdfExportState.update {
+                            it.copy(processedCount = processed, totalCount = total)
+                        }
+                    }
+                )
+                _pdfExportState.update {
+                    it.copy(
+                        isGenerating = false,
+                        processedCount = result.questionCount,
+                        totalCount = result.questionCount,
+                        lastResult = result,
+                        errorMessage = null
+                    )
+                }
+            } catch (e: Exception) {
+                _pdfExportState.update {
+                    it.copy(
+                        isGenerating = false,
+                        errorMessage = e.localizedMessage ?: "Failed to save PDF to selected folder."
+                    )
+                }
             }
         }
     }

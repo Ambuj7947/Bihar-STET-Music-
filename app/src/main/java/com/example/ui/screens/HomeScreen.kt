@@ -21,15 +21,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -97,7 +102,10 @@ fun HomeScreen(
     onOpenMistakes: () -> Unit,
     onOpenBookmarks: () -> Unit,
     onOpenSectionalTests: () -> Unit,
-    onOpenNotes: () -> Unit
+    onOpenNotes: () -> Unit,
+    isPdfGenerating: Boolean = false,
+    onOpenPdfExport: () -> Unit,
+    onQuickSharePdf: () -> Unit
 ) {
     val completedFullMockIds = attempts.filter { it.isFullLength }.map { it.testId }.toSet()
     val completedCount = completedFullMockIds.size
@@ -114,13 +122,14 @@ fun HomeScreen(
     val bestScoreByTestId = attempts.groupBy { it.testId }
         .mapValues { (_, list) -> list.maxOf { it.correctCount } }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("home_screen_list"),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("home_screen_list"),
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 92.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         // 1. Hero Sprint Banner Card
         item {
             Box(
@@ -457,6 +466,119 @@ fun HomeScreen(
                 bestScore = bestScoreByTestId[mock.id],
                 onStartClick = { onStartMock(mock) }
             )
+        }
+        }
+
+        // Floating Bottom-Left All Questions PDF Direct Download & Share Pill
+        FloatingPdfDownloadPill(
+            totalQuestions = totalQuestions,
+            isGenerating = isPdfGenerating,
+            onDownloadClick = onOpenPdfExport,
+            onShareClick = onQuickSharePdf,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 14.dp, bottom = 14.dp)
+        )
+    }
+}
+
+@Composable
+private fun FloatingPdfDownloadPill(
+    totalQuestions: Int,
+    isGenerating: Boolean,
+    onDownloadClick: () -> Unit,
+    onShareClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = NavyDark,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.8.dp, SprintAmber),
+        shadowElevation = 8.dp,
+        modifier = modifier.testTag("home_floating_pdf_pill")
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp))
+                    .clickable(onClick = onDownloadClick)
+                    .padding(start = 10.dp, top = 9.dp, bottom = 9.dp, end = 12.dp)
+                    .testTag("home_pdf_direct_download_button"),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(CrimsonRed),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isGenerating) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            strokeWidth = 2.2.dp,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.PictureAsPdf,
+                            contentDescription = "All $totalQuestions Questions PDF",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = "All $totalQuestions Qs PDF",
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Filled.Download,
+                            contentDescription = null,
+                            tint = SprintAmber,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = stringResource(R.string.pdf_pill_subtitle),
+                            color = SprintAmber,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(32.dp)
+                    .background(Color.White.copy(alpha = 0.22f))
+            )
+
+            IconButton(
+                onClick = onShareClick,
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("home_pdf_quick_share_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Share,
+                    contentDescription = "Share All $totalQuestions Questions PDF",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
     }
 }

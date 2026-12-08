@@ -39,6 +39,7 @@ import com.example.data.ExamUnit
 import com.example.data.local.SubmissionReason
 import com.example.ui.components.ExamBottomNavBar
 import com.example.ui.components.ExamTopHeaderBar
+import com.example.ui.components.PdfExportBottomSheet
 import com.example.ui.screens.AnalyticsScreen
 import com.example.ui.screens.CbtTestScreen
 import com.example.ui.screens.HomeScreen
@@ -98,6 +99,7 @@ private fun StetMusicAppRoot(viewModel: ExamViewModel) {
     val activeCbt by viewModel.activeCbt.collectAsStateWithLifecycle()
     val attempts by viewModel.attempts.collectAsStateWithLifecycle()
     val progressMap by viewModel.progressMap.collectAsStateWithLifecycle()
+    val pdfExportState by viewModel.pdfExportState.collectAsStateWithLifecycle()
 
     if (bankState.isLoading) {
         Box(
@@ -281,7 +283,10 @@ private fun StetMusicAppRoot(viewModel: ExamViewModel) {
                             onOpenMistakes = { viewModel.selectTab(MainTab.MISTAKES, mistakesSubTab = 0) },
                             onOpenBookmarks = { viewModel.selectTab(MainTab.MISTAKES, mistakesSubTab = 1) },
                             onOpenSectionalTests = { viewModel.selectTab(MainTab.TESTS, testsSubTab = 1) },
-                            onOpenNotes = { viewModel.selectTab(MainTab.NOTES) }
+                            onOpenNotes = { viewModel.selectTab(MainTab.NOTES) },
+                            isPdfGenerating = pdfExportState.isGenerating,
+                            onOpenPdfExport = viewModel::openPdfExportSheet,
+                            onQuickSharePdf = viewModel::shareAllQuestionsPdf
                         )
 
                         MainTab.TESTS -> TestsScreen(
@@ -314,6 +319,19 @@ private fun StetMusicAppRoot(viewModel: ExamViewModel) {
                         MainTab.NOTES -> NotesScreen()
                     }
                 }
+            }
+
+            if (pdfExportState.isSheetVisible) {
+                PdfExportBottomSheet(
+                    state = pdfExportState,
+                    totalQuestions = bankState.allQuestions.size,
+                    onSelectFormat = viewModel::selectPdfFormat,
+                    onDownloadPdf = viewModel::downloadAllQuestionsPdf,
+                    onSharePdf = viewModel::shareAllQuestionsPdf,
+                    onSaveToCustomUri = viewModel::exportPdfToCustomUri,
+                    onConsumePendingShare = viewModel::consumePendingShare,
+                    onDismiss = viewModel::dismissPdfExportSheet
+                )
             }
         }
     }

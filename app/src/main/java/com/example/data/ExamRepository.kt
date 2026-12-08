@@ -3,6 +3,7 @@ package com.example.data
 import android.content.Context
 import androidx.room.withTransaction
 import com.example.data.local.AppDatabase
+import com.example.data.local.QuestionEntity
 import com.example.data.local.QuestionProgressEntity
 import com.example.data.local.SubmissionReason
 import com.example.data.local.TestAttemptEntity
@@ -21,12 +22,34 @@ class ExamRepository(context: Context) {
 
     suspend fun loadQuestionBank(): Triple<List<Question>, List<SectionInfo>, Pair<List<MockTestMeta>, List<MockTestMeta>>> =
         withContext(Dispatchers.IO) {
-            val questions = QuestionBankLoader.loadAllQuestions(appContext)
+            val questions = syncAndReadQuestionsFromRoom()
             val sections = QuestionBankLoader.buildSections(questions)
             val fullMocks = QuestionBankLoader.buildFullLengthMocks(questions)
             val sectionalTests = QuestionBankLoader.buildSectionalTests(questions, sections)
             Triple(questions, sections, fullMocks to sectionalTests)
         }
+
+    suspend fun getAllQuestionsFromRoom(): List<Question> = withContext(Dispatchers.IO) {
+        val stored = dao.getAllQuestions()
+        if (stored.isNotEmpty()) {
+            stored.map { it.toDomain() }
+        } else {
+            syncAndReadQuestionsFromRoom()
+        }
+    }
+
+    private suspend fun syncAndReadQuestionsFromRoom(): List<Question> {
+        val assetQuestions = QuestionBankLoader.loadAllQuestions(appContext)
+        val existingCount = dao.getQuestionCount()
+        if (existingCount != assetQuestions.size) {
+            val entities = assetQuestions.mapIndexed { idx, q -> q.toEntity(idx) }
+            database.withTransaction {
+                dao.clearQuestions()
+                dao.upsertQuestions(entities)
+            }
+        }
+        return dao.getAllQuestions().map { it.toDomain() }
+    }
 
     suspend fun saveAttemptAndProgress(
         testMeta: MockTestMeta,
@@ -141,3 +164,33 @@ class ExamRepository(context: Context) {
         dao.upsertProgress(existing.copy(isMistake = false, updatedAt = System.currentTimeMillis()))
     }
 }
+
+private fun Question.toEntity(sortOrder: Int): QuestionEntity = QuestionEntity(
+    id = id,
+    sortOrder = sortOrder,
+    unitName = unit.name,
+    sectionId = sectionId,
+    sectionTitle = sectionTitle,
+    sectionShort = sectionShort,
+    qEn = qEn,
+    qHi = qHi,
+    optionA = options.getOrElse(0) { "" },
+    optionB = options.getOrElse(1) { "" },
+    optionC = options.getOrElse(2) { "" },
+    optionD = options.getOrElse(3) { "" },
+    answerIndex = answerIndex,
+    explanation = explanation
+)
+
+private fun QuestionEntity.toDomain(): Question = Question(
+    id = id,
+    unit = ExamUnit.entries.firstOrNull { it.name == unitName } ?: ExamUnit.UNIT_1_MUSIC,
+    sectionId = sectionId,
+    sectionTitle = sectionTitle,
+    sectionShort = sectionShort,
+    qEn = qEn,
+    qHi = qHi,
+    options = listOf(optionA, optionB, optionC, optionD),
+    answerIndex = answerIndex,
+    explanation = explanation
+)
